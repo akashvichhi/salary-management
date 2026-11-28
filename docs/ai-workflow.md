@@ -543,3 +543,10 @@ The log has one entry per step, oldest first, in the format `CLAUDE.md` sets.
   - The web health check used `localhost`, which can resolve to IPv6 in Alpine where nginx doesn't listen; it uses `127.0.0.1`.
   - Kept the root `Dockerfile`: Render deploys from it.
 - **How it was verified:** `docker compose config`; `docker compose up --build`: both containers healthy, 10,000 employees and the HR manager seeded from `api/.env`, login through nginx returned 200, the prefill found in the built JavaScript, and the dev API URL not in it.
+
+## 2026-11-28 — Require a new salary when the currency changes
+
+- **Prompt / instruction:** "/code-review Please review the entire project", then "please fix these comments" (finding 1: editing only the country kept the salary's number but changed its currency).
+- **What the AI produced:** failing tests first (service and HTTP), committed as the red commit; then `EmployeeService` rejects a `PATCH` that moves an employee to a country with another currency without a new salary: a 422 on the `salary` field, which the edit form already shows on that input. A country with the same currency (France to Germany) keeps the salary.
+- **What I changed, rejected, or corrected, and why:** asked to push the red commit too; it wasn't pushed, because every push deploys and the last pushed commit must pass the checks. The AI's first version took an untyped `dict[str, Any]`; it reads the typed request instead.
+- **How it was verified:** the new tests failed before the change (2 failed) and pass after; `make check`.

@@ -4,8 +4,13 @@ from contextlib import contextmanager
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.constants.messages import EMPLOYEE_EMAIL_TAKEN, EMPLOYEE_NOT_FOUND
-from app.core.exceptions import ConflictError, NotFoundError
+from app.constants.messages import (
+    EMPLOYEE_EMAIL_TAKEN,
+    EMPLOYEE_NOT_FOUND,
+    SALARY_REQUIRED_FOR_NEW_CURRENCY,
+)
+from app.core.currency_converter import currency_of
+from app.core.exceptions import ConflictError, DomainValidationError, NotFoundError
 from app.models.employee_model import EmployeeModel
 from app.repositories.employee_repository import EmployeeRepository
 from app.schemas.common.response_schema import PaginatedResponse
@@ -16,8 +21,9 @@ from app.schemas.requests.employee_request import (
 )
 from app.schemas.resources.employee_resource import EmployeeResource
 
-# The request field a taken email is reported on (its name in the JSON body).
+# The request fields an error is reported on (their names in the JSON body).
 EMAIL_FIELD = "email"
+SALARY_FIELD = "salary"
 
 
 class EmployeeService:
@@ -42,6 +48,7 @@ class EmployeeService:
     def update_employee(self, employee_id: int, request: EmployeeUpdateRequest) -> EmployeeResource:
         employee = self._find_or_raise(employee_id)
         changes = request.model_dump(exclude_unset=True)
+        self._ensure_salary_matches_currency(employee, request)
         if "email" in changes:
             self._ensure_email_is_free(changes["email"], allowed_owner=employee)
         with self._saving():
@@ -59,6 +66,18 @@ class EmployeeService:
         if employee is None:
             raise NotFoundError(EMPLOYEE_NOT_FOUND)
         return employee
+
+    @staticmethod
+    def _ensure_salary_matches_currency(
+        employee: EmployeeModel, request: EmployeeUpdateRequest
+    ) -> None:
+        """The salary is stored in the country's currency (decision 4), so a country with another
+        currency needs a new salary: kept as is, 85000 INR would silently become 85000 USD."""
+        # None means "not sent": the request rejects an explicit null.
+        if request.country is None or request.salary is not None:
+            return
+        if currency_of(request.country) != currency_of(employee.country):
+            raise DomainValidationError(SALARY_REQUIRED_FOR_NEW_CURRENCY, field=SALARY_FIELD)
 
     def _ensure_email_is_free(self, email: str, allowed_owner: EmployeeModel | None = None) -> None:
         owner = self.repository.find_active_by_email(email)

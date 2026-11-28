@@ -112,7 +112,7 @@ sequenceDiagram
 | `GET /api/v1/employees` | List with `page`, `per_page`, `search` (part of the name or email, ignoring case), `country`, `job_title`, `department` (exact), `sort` (`field` or `-field`; any column below, default `full_name`) | 200 |
 | `GET /api/v1/employees/{id}` | One employee | 200 |
 | `POST /api/v1/employees` | Create | 201 |
-| `PATCH /api/v1/employees/{id}` | Partial update | 200 |
+| `PATCH /api/v1/employees/{id}` | Partial update. A new country with another currency needs a new salary too, or it is a 422 on `salary` | 200 |
 | `DELETE /api/v1/employees/{id}` | Soft delete (sets `is_active` to false) | 204 |
 | `GET /api/v1/salary-insights/overview` | Org headcount, total payroll in USD, and per country its headcount and payroll in its currency and in USD | 200 |
 | `GET /api/v1/salary-insights/by-country` | Per country, in its currency: headcount, min, max, average and median salary; plus the average in USD | 200 |
@@ -123,7 +123,7 @@ sequenceDiagram
 | `GET /api/v1/auth/me` | Current user | 200 |
 | `GET /api/health` | Health check | 200 |
 
-Errors: 401 not logged in, 404 not found, 409 duplicate email (with `details` naming the `email` field), 422 validation, 429 too many login attempts, 500 generic message.
+Errors: 401 not logged in, 404 not found, 409 duplicate email (with `details` naming the `email` field), 422 validation (with `details` per field), 429 too many login attempts, 500 generic message.
 
 **Success:**
 ```json
