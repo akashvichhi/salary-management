@@ -10,7 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from app.constants.currency_constants import DEFAULT_EXCHANGE_RATES
@@ -21,6 +21,7 @@ from app.core.database import create_database_engine, create_session_factory
 from app.core.security import hash_password
 from app.models.employee_model import EmployeeModel
 from app.models.user_model import UserModel
+from app.repositories.employee_repository import has_any_employee_rows
 from app.repositories.user_repository import UserRepository
 from app.schemas.requests.employee_request import EmployeeCreateRequest
 from app.schemas.requests.login_request import LoginRequest
@@ -99,7 +100,7 @@ def build_employees(count: int, random_seed: int) -> list[EmployeeCreateRequest]
 
 def seed_employees(session: Session, count: int, random_seed: int) -> int:
     """Inserts the employees in one bulk insert. Returns how many, or 0 if the table had rows."""
-    if session.scalar(select(func.count()).select_from(EmployeeModel)):
+    if has_any_employee_rows(session):
         return 0
     rows = [employee.model_dump() for employee in build_employees(count, random_seed)]
     session.execute(insert(EmployeeModel), rows)

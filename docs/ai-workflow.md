@@ -550,3 +550,10 @@ The log has one entry per step, oldest first, in the format `CLAUDE.md` sets.
 - **What the AI produced:** failing tests first (service and HTTP), committed as the red commit; then `EmployeeService` rejects a `PATCH` that moves an employee to a country with another currency without a new salary: a 422 on the `salary` field, which the edit form already shows on that input. A country with the same currency (France to Germany) keeps the salary.
 - **What I changed, rejected, or corrected, and why:** asked to push the red commit too; it wasn't pushed, because every push deploys and the last pushed commit must pass the checks. The AI's first version took an untyped `dict[str, Any]`; it reads the typed request instead.
 - **How it was verified:** the new tests failed before the change (2 failed) and pass after; `make check`.
+
+## 2026-11-28 — Move the seed's row check into the employee repository
+
+- **Prompt / instruction:** "Please fix all comments and commit and push" (review finding 2: the seed counted employees with a direct query, which the soft-delete rule calls a bug, and nothing said why).
+- **What the AI produced:** `has_any_employee_rows()` in `employee_repository.py`, the one query that skips `active_employees()`, with the reason in its docstring; the seed calls it. A test pins that only deleted rows still stop the seed, so the check can't be "fixed" to active rows by mistake.
+- **What I changed, rejected, or corrected, and why:** nothing. Review finding 3 (whether Render's last `X-Forwarded-For` entry is the caller) stays open: it needs a check on Render, not a code change.
+- **How it was verified:** the new seed test passes before and after the move (no behaviour change); `make check`.

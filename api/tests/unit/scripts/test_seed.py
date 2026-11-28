@@ -110,6 +110,17 @@ def test_seed_is_skipped_when_employees_already_exist(session: Session) -> None:
     assert employee_count(session) == 1
 
 
+def test_seed_is_skipped_when_only_deleted_employees_exist(session: Session) -> None:
+    # Deleted rows count: a reseed would bring back employees the HR manager deleted.
+    session.add(build_employee(is_active=False))
+    session.commit()
+
+    inserted = seed_employees(session, count=SMALL_SEED_COUNT, random_seed=TEST_RANDOM_SEED)
+
+    assert inserted == 0
+    assert employee_count(session) == 1
+
+
 def test_run_seed_seeds_the_configured_database_once(settings: Settings) -> None:
     assert run_seed(settings, count=SMALL_SEED_COUNT) == SMALL_SEED_COUNT
     assert run_seed(settings, count=SMALL_SEED_COUNT) == 0

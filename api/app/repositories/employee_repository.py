@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, case, func, or_, select, true
+from sqlalchemy import ColumnElement, Select, case, exists, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.constants.employee_constants import Country, EmployeeSortField
@@ -21,6 +21,12 @@ def is_active_employee() -> ColumnElement[bool]:
 
 def active_employees() -> Select[EmployeeModel]:
     return select(EmployeeModel).where(is_active_employee())
+
+
+def has_any_employee_rows(session: Session) -> bool:
+    """The one query that skips `active_employees()`, on purpose: the seed must not run again
+    on a table that ever had rows, even if every employee in it has since been deleted."""
+    return bool(session.scalar(select(exists().select_from(EmployeeModel))))
 
 
 def salary_in_usd(converter: CurrencyConverter) -> ColumnElement[Decimal]:
