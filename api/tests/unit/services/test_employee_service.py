@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.currency_converter import CurrencyConverter
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, DomainValidationError, NotFoundError
 from app.models.employee_model import EmployeeModel
 from app.repositories.employee_repository import EmployeeRepository
 from app.schemas.requests.employee_request import EmployeeListRequest, EmployeeUpdateRequest
@@ -114,6 +114,42 @@ def test_update_employee_allows_keeping_the_same_email(
     updated = service.update_employee(employee.id, update(email="asha.rao@acme.com"))
 
     assert updated.email == "asha.rao@acme.com"
+
+
+def test_update_employee_rejects_a_new_currency_without_a_new_salary(
+    service: EmployeeService, session: Session
+) -> None:
+    # 85000.00 is INR; kept as is, it would silently become 85000.00 USD.
+    employee = saved_employee(session, country="IN", salary=Decimal("85000.00"))
+
+    with pytest.raises(DomainValidationError) as error:
+        service.update_employee(employee.id, update(country="US"))
+
+    assert error.value.field == "salary"
+    session.refresh(employee)
+    assert employee.country == "IN"
+
+
+def test_update_employee_accepts_a_new_currency_with_a_new_salary(
+    service: EmployeeService, session: Session
+) -> None:
+    employee = saved_employee(session, country="IN", salary=Decimal("85000.00"))
+
+    updated = service.update_employee(employee.id, update(country="US", salary="1100.00"))
+
+    assert updated.country == "US"
+    assert updated.salary == Decimal("1100.00")
+
+
+def test_update_employee_keeps_the_salary_for_a_country_with_the_same_currency(
+    service: EmployeeService, session: Session
+) -> None:
+    employee = saved_employee(session, country="FR", salary=Decimal("50000.00"))
+
+    updated = service.update_employee(employee.id, update(country="DE"))
+
+    assert updated.country == "DE"
+    assert updated.salary == Decimal("50000.00")
 
 
 def test_update_employee_raises_not_found_for_an_unknown_id(service: EmployeeService) -> None:

@@ -120,6 +120,19 @@ def test_update_employee_returns_422_for_a_null_field(authenticated_client: Test
     assert [detail["field"] for detail in response.json()["details"]] == ["salary"]
 
 
+def test_update_employee_returns_422_on_salary_for_a_new_currency_without_a_salary(
+    authenticated_client: TestClient,
+) -> None:
+    created = create_employee(authenticated_client, country="IN")
+
+    response = authenticated_client.patch(
+        f"{EMPLOYEES_URL}/{created['id']}", json={"country": "US"}
+    )
+
+    assert response.status_code == 422
+    assert [detail["field"] for detail in response.json()["details"]] == ["salary"]
+
+
 def test_delete_employee_returns_204_and_hides_the_employee(
     authenticated_client: TestClient,
 ) -> None:
